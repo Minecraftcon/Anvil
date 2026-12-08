@@ -3,16 +3,22 @@ set -eu
 
 ANVIL_HOME="${ANVIL_HOME:-$HOME/.local/share/anvil}"
 BIN_DIR="${PREFIX:-$HOME/.local}/bin"
-REPO_URL="${ANVIL_REPO:-https://github.com/shado/Anvil.git}"
+REPO_URL="${ANVIL_REPO:-https://github.com/Minecraftcon/Anvil.git}"
+TAR_URL="https://github.com/Minecraftcon/Anvil/archive/refs/heads/master.tar.gz"
 
 mkdir -p "$ANVIL_HOME" "$BIN_DIR"
 
-if [ -d "$ANVIL_HOME/.git" ]; then
-    echo "Updating Anvil in $ANVIL_HOME..."
-    git -C "$ANVIL_HOME" pull --ff-only
+if command -v git >/dev/null 2>&1; then
+    if [ -d "$ANVIL_HOME/.git" ]; then
+        echo "Updating Anvil in $ANVIL_HOME..."
+        git -C "$ANVIL_HOME" pull --ff-only
+    else
+        echo "Installing Anvil to $ANVIL_HOME..."
+        git clone --depth 1 "$REPO_URL" "$ANVIL_HOME"
+    fi
 else
-    echo "Installing Anvil to $ANVIL_HOME..."
-    git clone --depth 1 "$REPO_URL" "$ANVIL_HOME"
+    echo "Installing Anvil to $ANVIL_HOME (tarball)..."
+    curl -fsSL "$TAR_URL" | tar -xz --strip-components=1 -C "$ANVIL_HOME"
 fi
 
 cat > "$BIN_DIR/anvil" <<EOF

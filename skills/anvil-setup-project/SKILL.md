@@ -5,18 +5,40 @@ description: Initialize, import from Gradle, or configure an Android/Compose/CUi
 
 # Anvil Project Setup Skill
 
-Use this skill when creating a new Anvil Android project or importing an existing Gradle project.
+Use this skill when creating a new Anvil Android project, importing a Gradle project, or configuring `anvil.json`.
 
-## New Project
-1. Run `anvil setup` once globally to auto-detect `aapt2`, `d8`, `javac`, `kotlinc`, `apksigner`, `adb`, and `android.jar` into `~/.config/anvil/config.json`.
-2. Scaffold a project:
-   - `anvil init MyApp --lang java`
-   - `anvil init MyApp --lang kotlin`
-   - `anvil init MyApp --lang cui`
-3. Build & install: `anvil install MyApp --run`
+## 1. Global Setup (Once per Machine)
+```sh
+anvil setup    # Auto-detects aapt2, d8, javac, kotlinc, apksigner, adb, android.jar -> ~/.config/anvil/config.json
+anvil doctor   # Verifies all required tools
+```
+- If `android.jar` is not found locally, Anvil auto-fetches `platform-<compile_sdk>_r*.zip` (API 30–35) into `~/.anvil/platforms/android-<compile_sdk>/android.jar`.
 
-## Importing an Existing Gradle Project
-1. Run `anvil import-gradle <repo_root>` to parse `gradle/libs.versions.toml`, `settings.gradle.kts`, and `app/build.gradle.kts` into `anvil.json`.
-2. If the project uses Jetpack Compose, add `kotlin-compose-compiler-plugin-2.0.21.jar` to `kotlin_plugins` in `anvil.json`.
-3. If the project uses Room, add `androidx.room:room-compiler:<version>` to `ksp_processors` in `anvil.json`.
-4. Build & install: `anvil install <repo_root>/app --run`
+## 2. New Project
+```sh
+anvil init MyApp --lang java    # or kotlin / cui
+anvil build MyApp               # build signed APK
+anvil install MyApp --run       # build + adb install -r + launch
+```
+- Use `-j N` / `--jobs N` (or `"jobs": N` in `anvil.json`) to control parallel `aapt2 compile` and Maven download workers.
+
+## 3. Importing an Existing Gradle Project
+```sh
+anvil import-gradle <repo_root>
+```
+This parses `gradle/libs.versions.toml` (including versionless BOM-managed entries), `settings.gradle.kts` (`modules`), and `app/build.gradle.kts` (`applicationId`, `minSdk`, `targetSdk`, `freeCompilerArgs` `-opt-in=...`) into `<repo_root>/app/anvil.json`.
+
+For **Jetpack Compose** projects, add to `anvil.json`:
+- `kotlin_plugins`: `["~/.anvil/m2/kotlin-compose-compiler-plugin-2.0.21.jar"]`
+For **Room** projects, add to `anvil.json`:
+- `ksp_processors`: `["androidx.room:room-compiler:2.6.1"]`
+
+## 4. `anvil.json` Reference
+- `app_name`, `package_name`, `version_code`, `version_name`
+- `min_sdk`, `target_sdk`, `compile_sdk`, `jobs`, `abis` (`["arm64-v8a"]`)
+- `deps`: `["group:artifact:version", "group:artifact"]` (supports `.module`, `.pom`, BOM `dependencyConstraints`, `excludes`, `strictly`)
+- `modules`: `["../color"]` (local library modules)
+- `jars`, `aars`: local `.jar` / `.aar` paths
+- `kotlin_plugins`, `kotlin_args`, `ksp_processors`
+- `include_dirs`, `cui_include`, `cui_sources` (for C/C++/CUi native `.so` builds via `clang++`)
+- `tools`: per-project overrides for `aapt2`, `javac`, `kotlinc`, `d8`, `apksigner`, `adb`, `clangxx`, `android_jar`

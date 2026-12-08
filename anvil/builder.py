@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import List, Tuple
 
@@ -158,6 +160,8 @@ def _build_project_inner(
 
     res_roots = [("app", res_dir)] if res_dir.is_dir() else []
     res_roots.extend((r_root.parent.name, r_root) for r_root in unpacked.res_dirs)
+    jobs = int(os.environ.get("ANVIL_JOBS") or cfg.jobs or (os.cpu_count() or 4))
+    res_tasks: List[Tuple[List[str], str, str, str]] = []
     for scope_name, r_root in res_roots:
         scope_out = compiled_res_dir / scope_name
         scope_out.mkdir(exist_ok=True)
@@ -166,11 +170,18 @@ def _build_project_inner(
                 key = f"res:{scope_name}:{res_file.relative_to(r_root)}"
                 sig = compute_signature([res_file])
                 if cache.is_dirty(key, sig):
-                    _run(
+                    res_tasks.append((
                         [aapt2, "compile", str(res_file), "-o", str(scope_out)],
                         f"aapt2 compile {scope_name}/{res_file.name}",
-                    )
-                    cache.mark_clean(key, sig)
+                        key,
+                        sig,
+                    ))
+    if res_tasks:
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            futs = [(pool.submit(_run, cmd, step), key, sig) for cmd, step, key, sig in res_tasks]
+            for fut, key, sig in futs:
+                fut.result()
+                cache.mark_clean(key, sig)
     aar_flats = sorted(
         p for p in compiled_res_dir.rglob("*.flat") if p.parent.name != "app"
     )

@@ -33,6 +33,7 @@ class AnvilConfig:
     min_sdk: int = 24
     target_sdk: int = 34
     compile_sdk: int = 34
+    jobs: int = 0
     abis: list[str] = field(default_factory=lambda: ["arm64-v8a"])
     include_dirs: list[str] = field(default_factory=list)
     cui_include: str = ""
@@ -73,6 +74,7 @@ class AnvilConfig:
             "min_sdk",
             "target_sdk",
             "compile_sdk",
+            "jobs",
             "abis",
             "include_dirs",
             "cui_include",
@@ -104,6 +106,7 @@ class AnvilConfig:
             "min_sdk": self.min_sdk,
             "target_sdk": self.target_sdk,
             "compile_sdk": self.compile_sdk,
+            "jobs": self.jobs,
             "abis": self.abis,
             "include_dirs": self.include_dirs,
             "cui_include": self.cui_include,

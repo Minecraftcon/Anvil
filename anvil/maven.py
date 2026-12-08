@@ -8,6 +8,7 @@ import re
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
@@ -274,17 +275,23 @@ def resolve_dependencies(coords: Iterable[str]) -> Tuple[List[Path], List[Path]]
         if new_ga in best_versions:
             best_versions.pop(old_ga, None)
 
+    jobs = int(os.environ.get("ANVIL_JOBS") or (os.cpu_count() or 4))
+    to_fetch = [
+        (_artifact_rel(g, a, v, ext), ext)
+        for (g, a), v in best_versions.items()
+        for ext in (pkg_types.get((g, a)),)
+        if ext in ("aar", "jar")
+    ]
     jars: List[Path] = []
     aars: List[Path] = []
-    for (g, a), v in best_versions.items():
-        ext = pkg_types.get((g, a))
-        if ext not in ("aar", "jar"):
-            continue
-        art_path = _download_from_repos(_artifact_rel(g, a, v, ext))
-        if art_path:
-            if ext == "aar":
-                aars.append(art_path)
-            else:
-                jars.append(art_path)
+    if to_fetch:
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            results = pool.map(lambda item: (_download_from_repos(item[0]), item[1]), to_fetch)
+            for art_path, ext in results:
+                if art_path:
+                    if ext == "aar":
+                        aars.append(art_path)
+                    else:
+                        jars.append(art_path)
 
     return jars, aars

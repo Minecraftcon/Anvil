@@ -46,12 +46,14 @@ def main(argv: list[str] | None = None) -> int:
         "project", nargs="?", default=".", help="Project directory (default: .)"
     )
     p_build.add_argument("--release", action="store_true", help="Enable release optimizations")
+    p_build.add_argument("-j", "--jobs", type=int, default=None, help="Parallel worker count")
 
     p_inst = sub.add_parser("install", help="Build, install via adb, and optionally launch")
     p_inst.add_argument(
         "project", nargs="?", default=".", help="Project directory (default: .)"
     )
     p_inst.add_argument("--release", action="store_true", help="Enable release optimizations")
+    p_inst.add_argument("-j", "--jobs", type=int, default=None, help="Parallel worker count")
     p_inst.add_argument("--run", action="store_true", help="Launch app after installing")
 
     p_doc = sub.add_parser("doctor", help="Check Termux / system build tools")
@@ -94,6 +96,8 @@ def main(argv: list[str] | None = None) -> int:
         log.success(f"Saved global config to {out}")
         return 0
     if args.command in ("build", "install"):
+        if args.jobs is not None:
+            os.environ["ANVIL_JOBS"] = str(args.jobs)
         try:
             proj = Path(args.project)
             apk = build_project(proj, release=args.release)

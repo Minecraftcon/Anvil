@@ -5,9 +5,21 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import urllib.error
+import urllib.request
+import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Optional
+
+_PLATFORM_ZIPS: Dict[int, str] = {
+    30: "https://dl.google.com/android/repository/platform-30_r03.zip",
+    31: "https://dl.google.com/android/repository/platform-31_r01.zip",
+    32: "https://dl.google.com/android/repository/platform-32_r01.zip",
+    33: "https://dl.google.com/android/repository/platform-33_r03.zip",
+    34: "https://dl.google.com/android/repository/platform-34_r03.zip",
+    35: "https://dl.google.com/android/repository/platform-35_r01.zip",
+}
 
 
 DEFAULT_TOOLS: Dict[str, str] = {
@@ -172,7 +184,9 @@ class AnvilConfig:
             or os.environ.get("ANDROID_SDK_ROOT")
             or str(Path.home() / "envs" / "android-sdk")
         )
+        cached_jar = Path.home() / ".anvil" / "platforms" / f"android-{self.compile_sdk}" / "android.jar"
         candidates = [
+            cached_jar,
             Path(sdk_root) / "platforms" / f"android-{self.compile_sdk}" / "android.jar",
             Path(sdk_root) / "platforms" / "android-34" / "android.jar",
             Path(prefix) / "share" / "android" / "android.jar",
@@ -182,4 +196,23 @@ class AnvilConfig:
         for c in candidates:
             if c.is_file():
                 return str(c)
+
+        url = _PLATFORM_ZIPS.get(self.compile_sdk)
+        if url:
+            print(f"▸ fetching android-{self.compile_sdk}/android.jar...")
+            cached_jar.parent.mkdir(parents=True, exist_ok=True)
+            tmp_zip = cached_jar.with_suffix(".zip")
+            try:
+                opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                with opener.open(url, timeout=60) as resp:
+                    tmp_zip.write_bytes(resp.read())
+                with zipfile.ZipFile(tmp_zip, "r") as zf:
+                    for name in zf.namelist():
+                        if name.endswith("/android.jar") or name == "android.jar":
+                            cached_jar.write_bytes(zf.read(name))
+                            return str(cached_jar)
+            except (urllib.error.URLError, zipfile.BadZipFile, OSError):
+                pass
+            finally:
+                tmp_zip.unlink(missing_ok=True)
         return None

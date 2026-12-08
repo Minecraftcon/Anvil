@@ -22,4 +22,15 @@ EOF
 chmod +x "$BIN_DIR/anvil"
 
 "$BIN_DIR/anvil" setup
+
+# Install Anvil agent skills
+if [ -d "$ANVIL_HOME/skills" ]; then
+    for skill_dir in "$HOME/.agents/skills" "$HOME/.gemini/config/skills"; do
+        if [ -d "$(dirname "$skill_dir")" ]; then
+            mkdir -p "$skill_dir"
+            cp -r "$ANVIL_HOME/skills/"* "$skill_dir/"
+        fi
+    done
+fi
+
 echo "Done. Run 'anvil --help' from anywhere."
